@@ -2,7 +2,7 @@
 const http = require('node:http');
 
 const PORT = Number(process.env.PORT) || 3000;
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '2.0.0';
 
 // Endpoint -> yanıt eşlemesi; yeni endpoint eklemek için sadece buraya satır eklenir.
 const routes = {
