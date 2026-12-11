@@ -98,12 +98,16 @@ pipeline {
 
                 echo 'STAGE 4: Deployment basliyor...'
 
-                // Docker Hub bilgileri Jenkins Credentials'tan alınır; Jenkinsfile'da şifre tutulmaz.
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DH_USER',
-                    passwordVariable: 'DH_TOKEN'
-                )]) {
+                // Docker Hub bilgileri ve cluster erişimi Jenkins Credentials'tan alınır; Jenkinsfile'da sır tutulmaz.
+                // kubectl, KUBECONFIG değişkenindeki geçici dosyayı otomatik kullanır; stage bitince Jenkins dosyayı siler.
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DH_USER',
+                        passwordVariable: 'DH_TOKEN'
+                    ),
+                    file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')
+                ]) {
                     sh '''
                         set -e
 
