@@ -98,28 +98,34 @@ pipeline {
 
                 echo 'STAGE 4: Deployment basliyor...'
 
-                // Önceden oluşturulmuş container varsa kaldırıyoruz.
-                sh '''
-                    docker rm -f jenkins-demo-app || true
-                '''
+                // Docker Hub bilgileri Jenkins Credentials'tan alınır; Jenkinsfile'da şifre tutulmaz.
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DH_USER',
+                    passwordVariable: 'DH_TOKEN'
+                )]) {
+                    sh '''
+                        set -e
 
-                // Build Stage'inde oluşturduğumuz image'ı kullanıyoruz.
-                sh '''
-                    docker run -d \
-                    --name jenkins-demo-app \
-                    -p 3001:3000 \
-                    --restart unless-stopped \
-                    jenkins-cicd-demo:${BUILD_NUMBER}
-                '''
+                        IMAGE="$DH_USER/jenkins-cicd-demo:$BUILD_NUMBER"
 
-                // Uygulamanın başlaması için bekliyoruz.
-                sh 'sleep 5'
+                        # Build Stage'inde oluşturduğumuz image'ı Docker Hub'a gönderiyoruz.
+                        echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
+                        docker tag "jenkins-cicd-demo:$BUILD_NUMBER" "$IMAGE"
+                        docker push "$IMAGE"
+                        docker logout
 
-                // Uygulamanın sağlıklı çalıştığını kontrol ediyoruz.
-                sh '''
-                    docker exec jenkins-demo-app \
-                    node -e "fetch('http://127.0.0.1:3000/health').then(r => { if (!r.ok) process.exit(1); return r.json(); }).then(d => { console.log(d); if (d.status !== 'UP') process.exit(1); }).catch(() => process.exit(1))"
-                '''
+                        # İlk deploy ve sonraki Rolling Update işlemleri
+                        kubectl apply -f kubernetes/namespace.yml
+                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" \
+                          kubernetes/deployment.yml | kubectl apply -f -
+                        kubectl apply -f kubernetes/service.yml
+
+                        # Yeni Pod'lar hazır olana kadar bekliyoruz; süre aşılırsa stage başarısız olur.
+                        kubectl rollout status deployment/jenkins-demo-app \
+                          -n devops-egitim --timeout=300s
+                    '''
+                }
 
                 echo 'STAGE 4: Deployment basariyla tamamlandi.'
             }

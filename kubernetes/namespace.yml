@@ -1,0 +1,5 @@
+# Deployment ve Service bu namespace'e kurulur; ilk deploy'da yoksa oluşturulur.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devops-egitim
